@@ -84,6 +84,8 @@ import com.aktvhome.launcher.data.WallSource
 import com.aktvhome.launcher.data.WallpaperMode
 import com.aktvhome.launcher.data.WallpaperFit
 import com.aktvhome.launcher.data.WallpaperUploadServer
+import com.aktvhome.launcher.data.AppsLayout
+import com.aktvhome.launcher.data.AppsSort
 import com.aktvhome.launcher.data.CardSize
 import com.aktvhome.launcher.data.DayMode
 import com.aktvhome.launcher.data.Defaults
@@ -439,6 +441,14 @@ fun Personalize(state: HavenState, colors: ThemeColors) {
                                 "Card size", "Applies to Kingdom cards and Tide dock icons.", s.cardSize.label,
                                 CardSize.entries.map { SettingsPickerOption(it.label) }, s.cardSize.label, colors,
                             ) { value -> store.update { it.copy(cardSize = CardSize.entries.first { size -> size.label == value }) } }
+                            SettingsChoiceRow(
+                                "Apps layout", "Choose how apps are organized below Watch Now.", s.appsLayout.label,
+                                AppsLayout.entries.map { SettingsPickerOption(it.label) }, s.appsLayout.label, colors,
+                            ) { value -> store.update { it.copy(appsLayout = AppsLayout.entries.first { option -> option.label == value }) } }
+                            SettingsChoiceRow(
+                                "App sort order", "Default order for the unified app layouts.", s.appsSort.label,
+                                AppsSort.entries.map { SettingsPickerOption(it.label) }, s.appsSort.label, colors,
+                            ) { value -> store.update { it.copy(appsSort = AppsSort.entries.first { option -> option.label == value }) } }
                             SettingsToggleRow("Clock format", "Choose the way time appears.", s.clock24, colors) {
                                 store.update { it.copy(clock24 = !it.clock24) }
                             }

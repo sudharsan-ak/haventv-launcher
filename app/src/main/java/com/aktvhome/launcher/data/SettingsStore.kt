@@ -9,6 +9,14 @@ enum class ThemeId(val label: String) { KINGDOM("Kingdom"), TIDE("Tide") }
 
 enum class DayMode(val label: String) { AUTO("Auto (6 AM / 6 PM)"), DAY("Always day"), NIGHT("Always night") }
 
+enum class AppsLayout(val label: String) {
+    CATEGORIES("Categories"), CLASSIC("Classic"), SMART_LIBRARY("Smart Library"), SIDEBAR("Sidebar"),
+}
+
+enum class AppsSort(val label: String) {
+    RECENT("Recently used"), MOST_USED("Most used"), AZ("A–Z"), ZA("Z–A"),
+}
+
 enum class Motion(val label: String) { FULL("Full"), REDUCED("Reduced"), OFF("Off") }
 
 /** App card size. [width] is Kingdom's 16:9 card width in dp; [scale] sizes Tide's dock icons. */
@@ -82,6 +90,8 @@ data class Settings(
     /** Visibility of the full Watch Now Home strip (not its data, alerts or drawer). */
     val showWatchNowCards: Boolean = true,
     val cardSize: CardSize = CardSize.MEDIUM,
+    val appsLayout: AppsLayout = AppsLayout.CATEGORIES,
+    val appsSort: AppsSort = AppsSort.RECENT,
     /** App to use for YouTube search handoffs, with fallback if it is unavailable. */
     val youtubeSearchPreference: YouTubeSearchPreference = YouTubeSearchPreference.AUTO,
     /** The Private DNS the user picked (what "Keep enforced" restores). */
@@ -194,6 +204,8 @@ class SettingsStore(context: Context) {
             .putBoolean("headlineChanging", next.headlineChanging)
             .putBoolean("showWatchNowCards", next.showWatchNowCards)
             .putString("cardSize", next.cardSize.name)
+            .putString("appsLayout", next.appsLayout.name)
+            .putString("appsSort", next.appsSort.name)
             .putString("youtubeSearchPreference", next.youtubeSearchPreference.name)
             .putString("dnsChoice", next.dnsChoice.name)
             .putString("dnsProvider", next.dnsProvider.name)
@@ -258,6 +270,8 @@ class SettingsStore(context: Context) {
         headlineChanging = prefs.getBoolean("headlineChanging", true),
         showWatchNowCards = prefs.getBoolean("showWatchNowCards", true),
         cardSize = enumOr(prefs.getString("cardSize", null), CardSize.MEDIUM),
+        appsLayout = enumOr(prefs.getString("appsLayout", null), AppsLayout.CATEGORIES),
+        appsSort = enumOr(prefs.getString("appsSort", null), AppsSort.RECENT),
         youtubeSearchPreference = enumOr(prefs.getString("youtubeSearchPreference", null), YouTubeSearchPreference.AUTO),
         dnsChoice = enumOr(prefs.getString("dnsChoice", null), DnsChoice.AUTO),
         dnsProvider = enumOr(prefs.getString("dnsProvider", null), DnsChoice.ADGUARD),
