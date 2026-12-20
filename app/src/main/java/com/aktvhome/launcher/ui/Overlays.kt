@@ -18,7 +18,8 @@ fun AppMenuOverlays(state: HavenState, colors: ThemeColors) {
     state.menuFor?.let { app ->
         AppMenuDialog(
             app, colors,
-            onMove = { state.menuFor = null; state.moving = app.pkg },
+            onMove = if (state.settingsStore.settings.appsLayout == com.aktvhome.launcher.data.AppsLayout.CATEGORIES)
+                ({ state.menuFor = null; state.moving = app.pkg }) else null,
             onMoveTo = { state.menuFor = null; pickerFor = app },
             onHide = { state.menuFor = null; store.hide(app.pkg) },
             onAppSettings = { state.menuFor = null; state.openAppSettings(app) },

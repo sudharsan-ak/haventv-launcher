@@ -287,7 +287,7 @@ fun GlassDialog(colors: ThemeColors, title: String, onDismiss: () -> Unit, conte
 fun AppMenuDialog(
     app: AppEntry,
     colors: ThemeColors,
-    onMove: () -> Unit,
+    onMove: (() -> Unit)?,
     onMoveTo: () -> Unit,
     onHide: () -> Unit,
     onAppSettings: () -> Unit,
@@ -295,8 +295,8 @@ fun AppMenuDialog(
 ) {
     val first = remember { FocusRequester() }
     GlassDialog(colors, app.label, onDismiss) {
-        Pill("Move", colors, modifier = Modifier.fillMaxWidth(), focusRequester = first, onClick = onMove)
-        Pill("Move to collection…", colors, modifier = Modifier.fillMaxWidth(), onClick = onMoveTo)
+        if (onMove != null) Pill("Move", colors, modifier = Modifier.fillMaxWidth(), focusRequester = first, onClick = onMove)
+        Pill("Move to collection…", colors, modifier = Modifier.fillMaxWidth(), focusRequester = if (onMove == null) first else null, onClick = onMoveTo)
         Pill("Hide", colors, modifier = Modifier.fillMaxWidth(), onClick = onHide)
         Pill("App settings", colors, modifier = Modifier.fillMaxWidth(), onClick = onAppSettings)
         Pill("Cancel", colors, modifier = Modifier.fillMaxWidth(), onClick = onDismiss)

@@ -58,6 +58,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
+import com.aktvhome.launcher.data.AppsLayout
+import com.aktvhome.launcher.ui.UnifiedAppsSection
 import com.aktvhome.launcher.data.Background
 import com.aktvhome.launcher.data.Motion
 import com.aktvhome.launcher.ui.PhotoBackdrop
@@ -103,6 +105,8 @@ private val SIDE = 48.dp
 @Composable
 fun KingdomHome(state: HavenState, colors: ThemeColors, preview: Boolean = false) {
     val settings = state.settingsStore.settings
+    val unified = settings.appsLayout != AppsLayout.CATEGORIES
+    val libraryFocus = remember { FocusRequester() }
     val context = LocalContext.current
     val shown = state.shownCollections()
     val current = state.currentCollection(shown)
@@ -154,10 +158,14 @@ fun KingdomHome(state: HavenState, colors: ThemeColors, preview: Boolean = false
         } else if (restoreAppFocus) {
             // AnimatedVisibility composes its content at the start of expansion.
             delay(75)
+            if (unified) {
+                runCatching { libraryFocus.requestFocus() }
+            } else {
             when {
                 current?.isInputs == true && state.inputs.isNotEmpty() -> items.focus(lastInputIndex)
                 current?.apps?.isNotEmpty() == true -> grid.focus(lastAppIndex)
                 else -> tiles.focus(currentIndex)
+            }
             }
             restoreAppFocus = false
         }
@@ -222,12 +230,12 @@ fun KingdomHome(state: HavenState, colors: ThemeColors, preview: Boolean = false
                 // Keep the full Watch Now drawer accessible even with the strip hidden.
                 if (!settings.showWatchNowCards) {
                     WatchNowButton(colors, Modifier.focusRequester(headerWatchFocus).focusProperties {
-                        down = if (appsCollapsed) collapsedHandleFocus else tiles.requester(currentIndex)
+                        down = if (appsCollapsed) collapsedHandleFocus else if (unified) libraryFocus else tiles.requester(currentIndex)
                     }) { state.overlay = Overlay.WATCH }
                     Spacer(Modifier.width(8.dp))
                 }
                 val downTarget = if (showStrip) stripFirst else
-                    if (appsCollapsed) collapsedHandleFocus else tiles.requester(currentIndex)
+                    if (appsCollapsed) collapsedHandleFocus else if (unified) libraryFocus else tiles.requester(currentIndex)
                 SearchButton(colors, Modifier.focusRequester(headerSearchFocus).focusProperties { down = downTarget }) {
                     state.overlay = Overlay.SEARCH
                 }
@@ -249,7 +257,7 @@ fun KingdomHome(state: HavenState, colors: ThemeColors, preview: Boolean = false
                     state, colors, stripFirst,
                     side.fillMaxWidth().onKeyDown(KeyEvent.KEYCODE_DPAD_DOWN) {
                         if (appsCollapsed) runCatching { collapsedHandleFocus.requestFocus() }
-                        else tiles.focus(currentIndex)
+                        else if (unified) runCatching { libraryFocus.requestFocus() } else tiles.focus(currentIndex)
                     },
                 )
             } else {
@@ -257,7 +265,11 @@ fun KingdomHome(state: HavenState, colors: ThemeColors, preview: Boolean = false
             }
             Spacer(Modifier.height(14.dp))
             SlidingApps(visible = !appsCollapsed, motion = if (preview) Motion.OFF else settings.motion) {
-                Column {
+                if (unified) {
+                    UnifiedAppsSection(state, colors, libraryFocus, focusUpper,
+                        Modifier.fillMaxWidth().padding(horizontal = SIDE),
+                        height = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 250).coerceAtLeast(140).dp)
+                } else Column {
                     LazyRow(
                         state = tiles.state,
                         modifier = tiles.keys,
@@ -378,25 +390,29 @@ fun KingdomHome(state: HavenState, colors: ThemeColors, preview: Boolean = false
     // Closing settings returns focus to the collection you were on before opening them.
     // Not while the Last night recap holds focus; closing it brings focus to the first row.
     LaunchedEffect(state.overlay) {
-        if (state.overlay == Overlay.NONE && shown.isNotEmpty() && !state.popupShowing) {
+        if (state.overlay == Overlay.NONE && (unified || shown.isNotEmpty()) && !state.popupShowing) {
             delay(80) // let the closing window hand focus back first
             if (appsCollapsed) {
                 focusUpper()
             } else {
-                tiles.state.scrollToItem(currentIndex)
-                runCatching { tiles.requester(currentIndex).requestFocus() }
+                if (unified) runCatching { libraryFocus.requestFocus() } else {
+                    tiles.state.scrollToItem(currentIndex)
+                    runCatching { tiles.requester(currentIndex).requestFocus() }
+                }
             }
         }
     }
 
-    LaunchedEffect(shown.isNotEmpty(), state.homePresses) {
-        if (shown.isNotEmpty() && !state.popupShowing) {
+    LaunchedEffect(shown.isNotEmpty(), state.homePresses, unified) {
+        if ((unified || shown.isNotEmpty()) && !state.popupShowing) {
             scroll.scrollTo(0)
             if (appsCollapsed) {
                 focusUpper()
             } else {
-                tiles.state.scrollToItem(0)
-                runCatching { tiles.requester(0).requestFocus() }
+                if (unified) runCatching { libraryFocus.requestFocus() } else {
+                    tiles.state.scrollToItem(0)
+                    runCatching { tiles.requester(0).requestFocus() }
+                }
             }
         }
     }
