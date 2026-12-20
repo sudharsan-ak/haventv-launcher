@@ -66,6 +66,7 @@ import com.aktvhome.launcher.ui.PhotoBackdrop
 import com.aktvhome.launcher.ui.homeShown
 import com.aktvhome.launcher.ui.AppCard
 import com.aktvhome.launcher.ui.AppMenuOverlays
+import com.aktvhome.launcher.ui.AppsLayoutButton
 import com.aktvhome.launcher.ui.GearButton
 import com.aktvhome.launcher.ui.WatchNowButton
 import com.aktvhome.launcher.ui.CollapsedAppsHandle
@@ -239,6 +240,8 @@ fun KingdomHome(state: HavenState, colors: ThemeColors, preview: Boolean = false
                 SearchButton(colors, Modifier.focusRequester(headerSearchFocus).focusProperties { down = downTarget }) {
                     state.overlay = Overlay.SEARCH
                 }
+                Spacer(Modifier.width(8.dp))
+                AppsLayoutButton(state, colors, Modifier.focusProperties { down = downTarget })
                 Spacer(Modifier.width(8.dp))
                 GearButton(colors, Modifier.focusProperties { down = downTarget }) {
                     state.overlay = Overlay.QUICK

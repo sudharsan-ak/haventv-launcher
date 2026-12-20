@@ -60,6 +60,7 @@ import com.aktvhome.launcher.ui.PhotoBackdrop
 import com.aktvhome.launcher.ui.homeShown
 import com.aktvhome.launcher.ui.AppMenuOverlays
 import com.aktvhome.launcher.ui.CollectionIcons
+import com.aktvhome.launcher.ui.AppsLayoutButton
 import com.aktvhome.launcher.ui.GearButton
 import com.aktvhome.launcher.ui.WatchNowButton
 import com.aktvhome.launcher.ui.CollapsedAppsHandle
@@ -195,6 +196,7 @@ fun TideHome(state: HavenState, colors: ThemeColors, preview: Boolean = false) {
                 }
             }
             SearchButton(colors, Modifier.focusRequester(headerSearchFocus).focusProperties { down = downTarget }) { state.overlay = Overlay.SEARCH }
+            AppsLayoutButton(state, colors, Modifier.focusProperties { down = downTarget })
             GearButton(colors, Modifier.focusProperties { down = downTarget }) { state.overlay = Overlay.QUICK }
         }
 

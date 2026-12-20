@@ -160,6 +160,75 @@ fun SearchButton(colors: ThemeColors, modifier: Modifier = Modifier, onClick: ()
 }
 
 @Composable
+fun AppsLayoutButton(state: HavenState, colors: ThemeColors, modifier: Modifier = Modifier) {
+    val settings = state.settingsStore.settings
+    val trigger = remember { FocusRequester() }
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TopActionButton(CollectionIcons.of("dots"), "Apps layout", colors,
+            modifier.focusRequester(trigger)) { expanded = true }
+        if (expanded) {
+            HomeChoicePopup(
+                colors, com.aktvhome.launcher.data.AppsLayout.entries.map { it.label },
+                settings.appsLayout.label,
+                onDismiss = { expanded = false; runCatching { trigger.requestFocus() } },
+                onSelect = { label ->
+                    state.settingsStore.update { old ->
+                        old.copy(appsLayout = com.aktvhome.launcher.data.AppsLayout.entries.first { it.label == label })
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** Anchored, focusable menu using the same glass and pill primitives as Settings. */
+@Composable
+fun HomeChoicePopup(
+    colors: ThemeColors, options: List<String>, selected: String,
+    onDismiss: () -> Unit, onSelect: (String) -> Unit,
+) {
+    val selectedFocus = remember { FocusRequester() }
+    androidx.compose.ui.window.Popup(
+        popupPositionProvider = remember {
+            object : androidx.compose.ui.window.PopupPositionProvider {
+                override fun calculatePosition(
+                    anchorBounds: androidx.compose.ui.unit.IntRect,
+                    windowSize: androidx.compose.ui.unit.IntSize,
+                    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                    popupContentSize: androidx.compose.ui.unit.IntSize,
+                ): androidx.compose.ui.unit.IntOffset {
+                    val x = (anchorBounds.right - popupContentSize.width)
+                        .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+                    val below = anchorBounds.bottom
+                    val y = if (below + popupContentSize.height <= windowSize.height) below
+                        else (anchorBounds.top - popupContentSize.height).coerceAtLeast(0)
+                    return androidx.compose.ui.unit.IntOffset(x, y)
+                }
+            }
+        },
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+    ) {
+        Column(
+            Modifier.width(210.dp)
+                .glassPanel(colors, RoundedCornerShape(18.dp), alpha = STACKED_GLASS)
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            options.forEach { option ->
+                Pill(option + if (option == selected) "  ✓" else "", colors,
+                    selected = option == selected,
+                    modifier = Modifier.fillMaxWidth(),
+                    focusRequester = if (option == selected) selectedFocus else null,
+                    onClick = { onSelect(option); onDismiss() })
+            }
+        }
+        LaunchedEffect(Unit) { runCatching { selectedFocus.requestFocus() } }
+    }
+}
+
+@Composable
 private fun TopActionButton(icon: ImageVector, label: String, colors: ThemeColors, modifier: Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(

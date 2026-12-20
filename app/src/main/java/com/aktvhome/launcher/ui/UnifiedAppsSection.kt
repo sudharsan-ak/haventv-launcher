@@ -47,17 +47,16 @@ fun UnifiedAppsSection(
             Text("All Apps", color = colors.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             if (!sidebar) {
-                Pill(settings.appsSort.label + "  ▾", colors,
-                    modifier = Modifier.focusRequester(entry)
-                        .onKeyDown(android.view.KeyEvent.KEYCODE_DPAD_UP) { focusUpper() },
-                    onClick = { sortExpanded = !sortExpanded })
-            }
-        }
-        if (!sidebar && sortExpanded) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                AppsSort.entries.forEach { sort ->
-                    Pill(sort.label, colors, selected = sort == settings.appsSort,
-                        onClick = { selectSort(sort); runCatching { entry.requestFocus() } })
+                Box {
+                    Pill(settings.appsSort.label + "  ▾", colors,
+                        modifier = Modifier.focusRequester(entry)
+                            .onKeyDown(android.view.KeyEvent.KEYCODE_DPAD_UP) { focusUpper() },
+                        onClick = { sortExpanded = true })
+                    if (sortExpanded) {
+                        HomeChoicePopup(colors, AppsSort.entries.map { it.label }, settings.appsSort.label,
+                            onDismiss = { sortExpanded = false; runCatching { entry.requestFocus() } },
+                            onSelect = { label -> selectSort(AppsSort.entries.first { it.label == label }) })
+                    }
                 }
             }
         }
