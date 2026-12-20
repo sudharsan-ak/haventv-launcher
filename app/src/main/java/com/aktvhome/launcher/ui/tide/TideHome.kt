@@ -52,12 +52,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aktvhome.launcher.data.AppEntry
+import com.aktvhome.launcher.data.AppsLayout
+import com.aktvhome.launcher.ui.UnifiedAppsSection
 import com.aktvhome.launcher.data.Background
 import com.aktvhome.launcher.data.Motion
 import com.aktvhome.launcher.ui.PhotoBackdrop
 import com.aktvhome.launcher.ui.homeShown
 import com.aktvhome.launcher.ui.AppMenuOverlays
 import com.aktvhome.launcher.ui.CollectionIcons
+import com.aktvhome.launcher.ui.AppsLayoutButton
 import com.aktvhome.launcher.ui.GearButton
 import com.aktvhome.launcher.ui.WatchNowButton
 import com.aktvhome.launcher.ui.CollapsedAppsHandle
@@ -89,6 +92,8 @@ import kotlin.math.sin
 @Composable
 fun TideHome(state: HavenState, colors: ThemeColors, preview: Boolean = false) {
     val settings = state.settingsStore.settings
+    val unified = settings.appsLayout != AppsLayout.CATEGORIES
+    val libraryFocus = remember { FocusRequester() }
     val context = LocalContext.current
     val motion = if (preview) Motion.OFF else settings.motion
     val shown = state.shownCollections()
@@ -138,9 +143,13 @@ fun TideHome(state: HavenState, colors: ThemeColors, preview: Boolean = false) {
             focusUpper()
         } else if (restoreDockFocus) {
             delay(75)
+            if (unified) {
+                runCatching { libraryFocus.requestFocus() }
+            } else {
             if ((current?.isInputs == true && state.inputs.isNotEmpty()) ||
                 (current?.isInputs != true && current?.apps?.isNotEmpty() == true)
-            ) dockRow.focus(lastDockIndex) else chips.focus(currentIndex)
+            ) dockRow.focus(lastDockIndex) else if (unified) runCatching { libraryFocus.requestFocus() } else chips.focus(currentIndex)
+            }
             restoreDockFocus = false
         }
     }
@@ -180,13 +189,14 @@ fun TideHome(state: HavenState, colors: ThemeColors, preview: Boolean = false) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val downTarget = if (showStrip) stripFirst else
-                if (appsCollapsed) collapsedHandleFocus else chips.requester(currentIndex)
+                if (appsCollapsed) collapsedHandleFocus else if (unified) libraryFocus else chips.requester(currentIndex)
             if (!settings.showWatchNowCards) {
                 WatchNowButton(colors, Modifier.focusRequester(headerWatchFocus).focusProperties { down = downTarget }) {
                     state.overlay = Overlay.WATCH
                 }
             }
             SearchButton(colors, Modifier.focusRequester(headerSearchFocus).focusProperties { down = downTarget }) { state.overlay = Overlay.SEARCH }
+            AppsLayoutButton(state, colors, Modifier.focusProperties { down = downTarget })
             GearButton(colors, Modifier.focusProperties { down = downTarget }) { state.overlay = Overlay.QUICK }
         }
 
@@ -222,7 +232,7 @@ fun TideHome(state: HavenState, colors: ThemeColors, preview: Boolean = false) {
                     Modifier.fillMaxWidth().padding(horizontal = 96.dp)
                         .onKeyDown(KeyEvent.KEYCODE_DPAD_DOWN) {
                             if (appsCollapsed) runCatching { collapsedHandleFocus.requestFocus() }
-                            else chips.focus(currentIndex)
+                            else if (unified) runCatching { libraryFocus.requestFocus() } else chips.focus(currentIndex)
                         },
                 )
             } else {
@@ -234,12 +244,17 @@ fun TideHome(state: HavenState, colors: ThemeColors, preview: Boolean = false) {
             // is retained when its content animates below the screen.
             Box(
                 Modifier.fillMaxWidth().then(
-                    if (appsSlotHeightPx > 0) Modifier.height(with(density) { appsSlotHeightPx.toDp() })
+                    if (unified) Modifier.height(if (appsSlotHeightPx > 0) with(density) { appsSlotHeightPx.toDp() } else (110 + 76 * settings.cardSize.scale).dp)
+                    else if (appsSlotHeightPx > 0) Modifier.height(with(density) { appsSlotHeightPx.toDp() })
                     else Modifier
                 ),
             ) {
                 SlidingApps(visible = !appsCollapsed, motion = motion) {
-                    Column(
+                    if (unified) {
+                        UnifiedAppsSection(state, colors, libraryFocus, focusUpper,
+                            Modifier.fillMaxWidth().padding(horizontal = 48.dp),
+                            height = if (appsSlotHeightPx > 0) with(density) { appsSlotHeightPx.toDp() } else (110 + 76 * settings.cardSize.scale).dp)
+                    } else Column(
                         Modifier.fillMaxWidth().onSizeChanged { size ->
                             if (!appsCollapsed && size.height > 0 && appsSlotHeightPx != size.height)
                                 appsSlotHeightPx = size.height
@@ -352,24 +367,28 @@ fun TideHome(state: HavenState, colors: ThemeColors, preview: Boolean = false) {
     // Closing settings returns focus to the collection you were on before opening them.
     // Not while the Last night recap holds focus; closing it brings focus to the first row.
     LaunchedEffect(state.overlay) {
-        if (state.overlay == Overlay.NONE && shown.isNotEmpty() && !state.popupShowing) {
+        if (state.overlay == Overlay.NONE && (unified || shown.isNotEmpty()) && !state.popupShowing) {
             delay(80) // let the closing window hand focus back first
             if (appsCollapsed) {
                 focusUpper()
             } else {
-                chips.state.scrollToItem(currentIndex)
-                runCatching { chips.requester(currentIndex).requestFocus() }
+                if (unified) runCatching { libraryFocus.requestFocus() } else {
+                    chips.state.scrollToItem(currentIndex)
+                    runCatching { chips.requester(currentIndex).requestFocus() }
+                }
             }
         }
     }
 
-    LaunchedEffect(shown.isNotEmpty(), state.homePresses) {
-        if (shown.isNotEmpty() && !state.popupShowing) {
+    LaunchedEffect(shown.isNotEmpty(), state.homePresses, unified) {
+        if ((unified || shown.isNotEmpty()) && !state.popupShowing) {
             if (appsCollapsed) {
                 focusUpper()
             } else {
-                chips.state.scrollToItem(0)
-                runCatching { chips.requester(0).requestFocus() }
+                if (unified) runCatching { libraryFocus.requestFocus() } else {
+                    chips.state.scrollToItem(0)
+                    runCatching { chips.requester(0).requestFocus() }
+                }
             }
         }
     }

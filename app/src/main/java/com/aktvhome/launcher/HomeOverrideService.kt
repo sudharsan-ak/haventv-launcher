@@ -152,6 +152,7 @@ class HomeOverrideService : AccessibilityService() {
         if (packageName != null &&
             rootInActiveWindow?.packageName?.toString() == packageName) {
             RecentHiddenStore.onForeground(this, packageName)
+            com.aktvhome.launcher.data.AppUsage.onForeground(this, packageName)
         }
         if (event.packageName != homePackage) return
         // Only the home page itself; the launcher's other screens (profiles, accounts, inputs) stay

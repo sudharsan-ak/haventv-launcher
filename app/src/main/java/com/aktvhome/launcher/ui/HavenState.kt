@@ -12,6 +12,9 @@ import androidx.compose.runtime.setValue
 import com.aktvhome.launcher.data.AppCollection
 import com.aktvhome.launcher.data.AppEntry
 import com.aktvhome.launcher.data.AppRepository
+import com.aktvhome.launcher.data.AppUsage
+import com.aktvhome.launcher.data.AppsSort
+import com.aktvhome.launcher.data.AppLibrary
 import com.aktvhome.launcher.data.Defaults
 import com.aktvhome.launcher.data.DnsChoice
 import com.aktvhome.launcher.data.PrivateDns
@@ -207,6 +210,17 @@ class HavenState(private val context: Context, private val scope: CoroutineScope
 
     fun currentCollection(shown: List<ShownCollection>): ShownCollection? =
         shown.firstOrNull { it.collection.id == selectedCollection } ?: shown.firstOrNull()
+
+    fun libraryApps(sort: AppsSort = settingsStore.settings.appsSort): List<AppEntry> =
+        AppLibrary.sorted(apps.values.filter { it.pkg !in layoutStore.layout.hidden }, sort,
+            AppUsage.snapshot(context))
+
+    fun recentlyUsedApps(limit: Int = 6): List<AppEntry> {
+        val usage = AppUsage.snapshot(context)
+        return AppLibrary.sorted(apps.values.filter {
+            it.pkg !in layoutStore.layout.hidden && (usage[it.pkg]?.lastUsed ?: 0L) > 0L
+        }, AppsSort.RECENT, usage).take(limit)
+    }
 
     fun hiddenApps(): List<AppEntry> =
         layoutStore.layout.hidden.mapNotNull { apps[it] }.sortedBy { it.label.lowercase() }
