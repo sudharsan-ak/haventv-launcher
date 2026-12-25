@@ -109,8 +109,9 @@ fun AppCard(
         focused -> Color.White
         else -> colors.edge
     }
+    Column(modifier.width(width), horizontalAlignment = Alignment.CenterHorizontally) {
     Box(
-        modifier
+        Modifier
             .width(width)
             .height(width * 9f / 16f)
             .scale(scale)
@@ -138,6 +139,19 @@ fun AppCard(
                     .fillMaxWidth().padding(vertical = 2.dp),
             )
         }
+    }
+    FocusedAppLabel(app.label, focused, colors, width)
+    }
+}
+
+/** Fixed label slot: no reflow as focus moves between app tiles. */
+@Composable
+fun FocusedAppLabel(label: String, focused: Boolean, colors: ThemeColors, width: Dp) {
+    Box(Modifier.width(width).height(24.dp).padding(top = 5.dp),
+        contentAlignment = Alignment.Center) {
+        if (focused) Text(label, color = colors.ink, fontSize = 12.sp,
+            fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
