@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,6 +33,7 @@ import com.aktvhome.launcher.ui.theme.ThemeColors
 fun UnifiedAppsSection(
     state: HavenState, colors: ThemeColors, entry: FocusRequester,
     focusUpper: () -> Unit, modifier: Modifier = Modifier, height: Dp,
+    showScrollIndicator: Boolean = false, onLibraryFocus: ((Boolean) -> Unit)? = null,
 ) {
     val settings = state.settingsStore.settings
     val sidebar = settings.appsLayout == AppsLayout.SIDEBAR
@@ -46,7 +49,8 @@ fun UnifiedAppsSection(
         state.settingsStore.update { it.copy(appsSort = sort) }
         sortExpanded = false
     }
-    Column(modifier.height(height), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.height(height).then(if (onLibraryFocus != null)
+        Modifier.onFocusChanged { onLibraryFocus(it.hasFocus) }.focusGroup() else Modifier), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("All Apps", color = colors.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
@@ -99,6 +103,11 @@ fun UnifiedAppsSection(
                         }
                     }
                 }
+            }
+        }
+        if (showScrollIndicator) {
+            Box(Modifier.fillMaxWidth().height(12.dp), contentAlignment = Alignment.Center) {
+                if (scroll.canScrollForward) Text("⌄", color = colors.inkSoft, fontSize = 14.sp)
             }
         }
     }

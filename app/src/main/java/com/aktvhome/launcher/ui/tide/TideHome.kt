@@ -2,6 +2,9 @@ package com.aktvhome.launcher.ui.tide
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -117,6 +120,17 @@ fun TideHome(state: HavenState, colors: ThemeColors, preview: Boolean = false) {
     // composition. Otherwise Tide's weighted spacer would pull the Watch Now row down.
     var appsSlotHeightPx by remember(settings.cardSize, current?.isInputs) { mutableStateOf(0) }
     val density = LocalDensity.current
+    var libraryFocused by remember(settings.appsLayout) { mutableStateOf(false) }
+    val compact = unified && libraryFocused && !appsCollapsed
+    val progress by animateFloatAsState(if (compact) 1f else 0f,
+        animationSpec = if (motion == Motion.OFF) snap() else tween(220), label = "libraryClock")
+    val screenHeight = LocalConfiguration.current.screenHeightDp
+    val normalHeight = if (appsSlotHeightPx > 0) with(density) { appsSlotHeightPx.toDp() }
+        else (110 + 76 * settings.cardSize.scale).dp
+    val expandedHeight = (screenHeight - 220).coerceAtLeast(140).dp
+    val libraryHeight by animateDpAsState(
+        if (compact) maxOf(normalHeight, expandedHeight) else normalHeight,
+        animationSpec = if (motion == Motion.OFF) snap() else tween(220), label = "libraryHeight")
     // FocusRequester.requestFocus() returns Unit in Haven's Compose 1.7.x.
     // Request focus on the upper control while the collapsing app is still mounted.
     // A missing first card falls back to the header action, without focusing the handle.
@@ -210,14 +224,14 @@ fun TideHome(state: HavenState, colors: ThemeColors, preview: Boolean = false) {
                 modifier = Modifier.height(28.dp).graphicsLayer { alpha = greetAlpha.value },
             )
             val clock = clockText(state.now, settings.clock24).removeSuffix(" AM").removeSuffix(" PM")
-            Text(clock, color = colors.ink, fontSize = 120.sp, fontWeight = FontWeight.Thin, letterSpacing = (-4).sp)
+            Text(clock, color = colors.ink, fontSize = (120f - 76f * progress).sp, fontWeight = FontWeight.Thin, letterSpacing = (-4).sp)
             Text(
                 java.time.LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE · MMMM d")).uppercase(),
                 color = colors.inkSoft, fontSize = 15.sp, fontWeight = FontWeight.Light, letterSpacing = 4.sp,
             )
             // Shared Home headline: understated, like the greeting above the clock.
             // Reserve room for two lines so the rest of Tide never jumps on a text update.
-            Box(Modifier.fillMaxWidth().height(60.dp).padding(start = 72.dp, end = 72.dp, top = 12.dp),
+            Box(Modifier.fillMaxWidth().height((60f - 36f * progress).dp).padding(start = 72.dp, end = 72.dp, top = (12f - 8f * progress).dp),
                 contentAlignment = Alignment.TopCenter) {
                 Crossfade(targetState = rememberHeadline(state, preview), animationSpec = tween(600), label = "tideHeadline") { line ->
                     Text(line, color = colors.inkSoft, fontSize = 20.sp, fontWeight = FontWeight.Light,
@@ -246,7 +260,7 @@ fun TideHome(state: HavenState, colors: ThemeColors, preview: Boolean = false) {
             // is retained when its content animates below the screen.
             Box(
                 Modifier.fillMaxWidth().then(
-                    if (unified) Modifier.height(if (appsSlotHeightPx > 0) with(density) { appsSlotHeightPx.toDp() } else (110 + 76 * settings.cardSize.scale).dp)
+                    if (unified) Modifier.height(libraryHeight)
                     else if (appsSlotHeightPx > 0) Modifier.height(with(density) { appsSlotHeightPx.toDp() })
                     else Modifier
                 ),
@@ -255,7 +269,8 @@ fun TideHome(state: HavenState, colors: ThemeColors, preview: Boolean = false) {
                     if (unified) {
                         UnifiedAppsSection(state, colors, libraryFocus, focusUpper,
                             Modifier.fillMaxWidth().padding(horizontal = 48.dp),
-                            height = if (appsSlotHeightPx > 0) with(density) { appsSlotHeightPx.toDp() } else (110 + 76 * settings.cardSize.scale).dp)
+                            height = libraryHeight, showScrollIndicator = true,
+                            onLibraryFocus = { libraryFocused = it })
                     } else Column(
                         Modifier.fillMaxWidth().onSizeChanged { size ->
                             if (!appsCollapsed && size.height > 0 && appsSlotHeightPx != size.height)
