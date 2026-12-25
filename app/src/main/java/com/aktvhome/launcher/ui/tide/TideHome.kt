@@ -220,21 +220,21 @@ fun TideHome(state: HavenState, colors: ThemeColors, preview: Boolean = false) {
             Spacer(Modifier.height(36.dp))
             Text(
                 state.greetingLine().orEmpty(),
-                color = colors.inkSoft, fontSize = 20.sp, fontWeight = FontWeight.Light,
-                modifier = Modifier.height(28.dp).graphicsLayer { alpha = greetAlpha.value },
+                color = colors.inkSoft, fontSize = (20f - 4f * progress).sp, fontWeight = FontWeight.Light,
+                modifier = Modifier.height((28f - 4f * progress).dp).graphicsLayer { alpha = greetAlpha.value },
             )
             val clock = clockText(state.now, settings.clock24).removeSuffix(" AM").removeSuffix(" PM")
             Text(clock, color = colors.ink, fontSize = (120f - 76f * progress).sp, fontWeight = FontWeight.Thin, letterSpacing = (-4).sp)
             Text(
                 java.time.LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE · MMMM d")).uppercase(),
-                color = colors.inkSoft, fontSize = 15.sp, fontWeight = FontWeight.Light, letterSpacing = 4.sp,
+                color = colors.inkSoft, fontSize = (15f - 4f * progress).sp, fontWeight = FontWeight.Light, letterSpacing = (4f - 2f * progress).sp,
             )
             // Shared Home headline: understated, like the greeting above the clock.
             // Reserve room for two lines so the rest of Tide never jumps on a text update.
-            Box(Modifier.fillMaxWidth().height((60f - 36f * progress).dp).padding(start = 72.dp, end = 72.dp, top = (12f - 8f * progress).dp),
+            Box(Modifier.fillMaxWidth().height((60f - 30f * progress).dp).padding(start = 72.dp, end = 72.dp, top = (12f - 6f * progress).dp),
                 contentAlignment = Alignment.TopCenter) {
                 Crossfade(targetState = rememberHeadline(state, preview), animationSpec = tween(600), label = "tideHeadline") { line ->
-                    Text(line, color = colors.inkSoft, fontSize = 20.sp, fontWeight = FontWeight.Light,
+                    Text(line, color = colors.inkSoft, fontSize = (20f - 6f * progress).sp, fontWeight = FontWeight.Light,
                         textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
