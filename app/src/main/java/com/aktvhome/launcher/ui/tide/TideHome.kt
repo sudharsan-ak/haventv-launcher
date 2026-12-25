@@ -61,6 +61,7 @@ import com.aktvhome.launcher.ui.homeShown
 import com.aktvhome.launcher.ui.AppMenuOverlays
 import com.aktvhome.launcher.ui.CollectionIcons
 import com.aktvhome.launcher.ui.AppsLayoutButton
+import com.aktvhome.launcher.ui.FocusedAppLabel
 import com.aktvhome.launcher.ui.GearButton
 import com.aktvhome.launcher.ui.WatchNowButton
 import com.aktvhome.launcher.ui.CollapsedAppsHandle
@@ -330,7 +331,7 @@ fun TideHome(state: HavenState, colors: ThemeColors, preview: Boolean = false) {
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-                                        modifier = Modifier.height((76 * settings.cardSize.scale).dp).then(dock.keys)
+                                        modifier = Modifier.height((76 * settings.cardSize.scale + 24).dp).then(dock.keys)
                                             .collapseOnLastDown({ dock.count > 0 && state.moving == null }, collapseApps)
                                             .onKeyDown(KeyEvent.KEYCODE_DPAD_UP, { state.moving == null }) { chips.focus(currentIndex) },
                                     ) {
@@ -344,7 +345,7 @@ fun TideHome(state: HavenState, colors: ThemeColors, preview: Boolean = false) {
                                 }
                             }
                         }
-                        Spacer(Modifier.height(30.dp))
+                        Spacer(Modifier.height(if (current?.isInputs == false && current.apps.isNotEmpty()) 6.dp else 30.dp))
                     }
                 }
             }
@@ -412,8 +413,10 @@ private fun DockIcon(
     var focused by remember { mutableStateOf(false) }
     val moving = state.moving == app.pkg
     val size by animateFloatAsState((if (focused) 60f else 48f) * scale, label = "dockSize")
+    Column(modifier.width((88 * scale).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(Modifier.height((60 * scale).dp), contentAlignment = Alignment.Center) {
     Box(
-        modifier
+        Modifier
             .size(size.dp)
             .shadow(if (focused) 16.dp else 0.dp, CircleShape, ambientColor = app.color, spotColor = app.color)
             .clip(CircleShape)
@@ -425,6 +428,9 @@ private fun DockIcon(
         contentAlignment = Alignment.Center,
     ) {
         Image(app.icon, app.label, Modifier.size((size * 0.62f).dp))
+    }
+    }
+    FocusedAppLabel(app.label, focused, colors, (88 * scale).dp)
     }
 }
 

@@ -1,6 +1,10 @@
 package com.aktvhome.launcher.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -100,11 +104,13 @@ fun UnifiedAppsSection(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LibraryGrid(
     apps: List<AppEntry>, columns: Int, state: HavenState, colors: ThemeColors,
     first: FocusRequester?, sidebar: FocusRequester? = null,
 ) {
+    val scope = rememberCoroutineScope()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gap = 12.dp
         val width = (maxWidth - gap * (columns - 1)) / columns
@@ -113,11 +119,12 @@ private fun LibraryGrid(
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                     line.forEachIndexed { col, app ->
                         key(app.pkg) {
+                            val bring = remember { BringIntoViewRequester() }
                             AppCard(app, colors, width, moving = false,
-                                modifier = Modifier
+                                modifier = Modifier.bringIntoViewRequester(bring)
                                     .then(if (row == 0 && col == 0 && first != null) Modifier.focusRequester(first) else Modifier)
                                     .then(if (col == 0 && sidebar != null) Modifier.focusProperties { left = sidebar } else Modifier),
-                                onFocused = { state.focusedApp = app },
+                                onFocused = { state.focusedApp = app; scope.launch { bring.bringIntoView() } },
                                 onClick = { state.launch(app) },
                                 onLongClick = { state.menuFor = app })
                         }
