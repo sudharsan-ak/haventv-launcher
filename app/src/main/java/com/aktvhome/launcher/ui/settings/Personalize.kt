@@ -141,11 +141,11 @@ private enum class SettingsGroup(
         "Stay close to games and pick up where you left off.",
     ),
     SYSTEM(
-        "TV & network", Icons.Rounded.Home, "Home button, DNS, TV controls, cleanup, install permissions, accessibility",
+        "TV & network", Icons.Rounded.Home, "Home button, DNS, TV controls, cleanup, accessibility",
         "Connect Haven with the rest of your TV.",
     ),
     ABOUT(
-        "About & data", Icons.Rounded.Info, "Version and app information",
+        "About & data", Icons.Rounded.Info, "Version, app information, install permissions",
         "See app information and future data tools.",
     ),
 }

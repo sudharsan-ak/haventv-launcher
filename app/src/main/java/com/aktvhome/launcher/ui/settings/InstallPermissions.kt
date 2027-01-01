@@ -69,6 +69,24 @@ internal fun InstallPermissionsPage(
         }
     }
 
+    fun refresh() {
+        if (!busy) {
+            busy = true
+            message = "Connecting to this TV's debugging service..."
+            scope.launch {
+                try {
+                    entries = session.inspect(onlyPackage, ::prompt)
+                    message = if (entries.isNullOrEmpty()) "No apps declare the install permission."
+                    else "Permissions checked. Select Allow or Deny to make a change."
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { failed(e) }
+                finally { busy = false }
+            }
+        }
+    }
+
+    LaunchedEffect(session, onlyPackage) { refresh() }
+
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier.fillMaxWidth().background(colors.glass, shape).border(1.dp, colors.edge, shape)
@@ -82,20 +100,8 @@ internal fun InstallPermissionsPage(
             Text(if (list == null) "Manage APK install access" else "${list.size} apps · ${list.count { it.allowed }} allowed",
                 color = colors.inkSoft, fontSize = 11.sp)
         }
-        Pill(if (busy) "Working..." else if (entries == null) "Connect & check" else "Refresh", colors, modifier = first) {
-        if (!busy) {
-            busy = true
-            message = "Connecting to this TV's debugging service..."
-            scope.launch {
-                try {
-                    entries = session.inspect(onlyPackage, ::prompt)
-                    message = if (entries.isNullOrEmpty()) "No apps declare the install permission."
-                    else "Connected. Select an app to change its verified permission."
-                } catch (e: CancellationException) { throw e }
-                catch (e: Exception) { failed(e) }
-                finally { busy = false }
-            }
-        }
+        Pill(if (busy) "Working..." else if (entries == null) "Retry" else "Refresh", colors, modifier = first) {
+            refresh()
         }
     }
     Text(message, color = colors.ink, fontSize = 11.sp)
