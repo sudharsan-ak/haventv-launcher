@@ -3,8 +3,6 @@ package com.aktvhome.launcher.ui.settings
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
 import androidx.core.content.FileProvider
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
@@ -124,6 +122,7 @@ internal fun SoftwareUpdateRow(colors: ThemeColors, installed: String) {
     var release by remember { mutableStateOf<StableUpdate?>(null) }
     var apk by remember { mutableStateOf<File?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var showInstallPermissions by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Check GitHub for a newer stable release.") }
     val action = when {
         busy -> "Working..."
@@ -140,8 +139,7 @@ internal fun SoftwareUpdateRow(colors: ThemeColors, installed: String) {
                 if (ready != null) {
                     if (!context.packageManager.canRequestPackageInstalls()) {
                         message = "Allow installs from Haven, then select Install update again."
-                        context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        showInstallPermissions = true
                     } else {
                         withContext(Dispatchers.IO) { verifyApk(context, ready, requireNotNull(available)) }
                         val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", ready)
@@ -168,5 +166,13 @@ internal fun SoftwareUpdateRow(colors: ThemeColors, installed: String) {
                 message = e.message?.take(160) ?: "Update failed. Try again."
             } finally { busy = false }
         }
+    }
+    if (apk != null) {
+        SettingsActionRow("Install permissions", "If Android blocks the update, check Haven's actual install permission.", "Manage", colors) {
+            if (!busy) showInstallPermissions = true
+        }
+    }
+    if (showInstallPermissions) {
+        UpdateInstallPermissionsDialog(colors, onDismiss = { showInstallPermissions = false })
     }
 }
