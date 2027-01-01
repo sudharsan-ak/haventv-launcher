@@ -62,9 +62,14 @@ class MainActivity : ComponentActivity() {
         override fun onReceive(context: Context, intent: Intent) = state.refresh()
     }
 
+    private val uninstallResult = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
+        state.finishUninstall()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         state = HavenState(applicationContext, lifecycleScope)
+        state.uninstallLauncher = { uninstallResult.launch(it) }
         state.isHome = intent?.hasCategory(Intent.CATEGORY_HOME) == true
         handleExternalAction(intent)
 

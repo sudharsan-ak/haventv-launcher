@@ -151,13 +151,58 @@ class HavenState(private val context: Context, private val scope: CoroutineScope
     var moving by mutableStateOf<String?>(null)
     var now by mutableStateOf(LocalTime.now())
 
-    fun refresh() {
+    private var uninstallCandidates: List<String>? = null
+    var uninstallFocusPending by mutableStateOf(false)
+        private set
+    var uninstallFocusPkg by mutableStateOf<String?>(null)
+        private set
+    var uninstallLauncher: ((Intent) -> Unit)? = null
+
+    fun consumeUninstallFocus() { uninstallFocusPending = false; uninstallFocusPkg = null }
+
+    fun canUninstall(app: AppEntry): Boolean = runCatching {
+        val info = context.packageManager.getApplicationInfo(app.pkg, 0)
+        val restrictions = context.getSystemService(android.os.UserManager::class.java)
+        app.pkg != context.packageName &&
+            info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0 &&
+            info.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP == 0 &&
+            restrictions?.hasUserRestriction(android.os.UserManager.DISALLOW_UNINSTALL_APPS) != true &&
+            restrictions?.hasUserRestriction(android.os.UserManager.DISALLOW_APPS_CONTROL) != true
+    }.getOrDefault(false)
+
+    fun requestUninstall(app: AppEntry) {
+        if (!canUninstall(app)) return
+        val visible = if (settingsStore.settings.appsLayout == com.aktvhome.launcher.data.AppsLayout.CATEGORIES)
+            currentCollection(shownCollections())?.apps.orEmpty() else libraryApps()
+        val index = visible.indexOfFirst { it.pkg == app.pkg }
+        uninstallCandidates = listOf(app.pkg) + visible.withIndex()
+            .sortedBy { kotlin.math.abs(it.index - index) }.map { it.value.pkg }.filter { it != app.pkg }
+        val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.pkg}"))
+            .putExtra(Intent.EXTRA_RETURN_RESULT, true)
+        runCatching { requireNotNull(uninstallLauncher).invoke(intent) }.onFailure {
+            toast("Can't uninstall ${app.label}")
+            finishUninstall()
+        }
+    }
+
+    fun finishUninstall() {
+        val candidates = uninstallCandidates ?: return
+        uninstallCandidates = null
+        refresh(candidates)
+    }
+
+    fun refresh(focusCandidates: List<String>? = null) {
         scope.launch {
             val list = appRepo.loadApps()
             apps = list.associateBy { it.pkg }
             layoutStore.reconcile(list.map { it.pkg })
             inputs = inputRepo.loadInputs()
             loaded = true
+            if (focusCandidates != null) {
+                uninstallFocusPkg = focusCandidates.firstOrNull { it in apps }
+                focusedApp = uninstallFocusPkg?.let { apps[it] }
+                uninstallFocusPending = true
+            }
         }
     }
 

@@ -318,6 +318,7 @@ fun Pill(
     onFocused: () -> Unit = {},
     /** For screens that manage D-pad focus themselves instead of Compose focus traversal. */
     forceFocused: Boolean = false,
+    destructive: Boolean = false,
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -327,7 +328,9 @@ fun Pill(
         selected -> colors.pill.copy(alpha = 0.22f)
         else -> colors.glass
     }
-    val ink = if (visuallyFocused) colors.pillInk else colors.ink
+    val ink = if (destructive) {
+        if (visuallyFocused) Color(0xFF9B2525) else Color(0xFFFF9999)
+    } else if (visuallyFocused) colors.pillInk else colors.ink
     Row(
         modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
@@ -374,6 +377,7 @@ fun AppMenuDialog(
     onMoveTo: () -> Unit,
     onHide: () -> Unit,
     onAppSettings: () -> Unit,
+    onUninstall: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
@@ -382,6 +386,7 @@ fun AppMenuDialog(
         Pill("Move to collection…", colors, modifier = Modifier.fillMaxWidth(), focusRequester = if (onMove == null) first else null, onClick = onMoveTo)
         Pill("Hide", colors, modifier = Modifier.fillMaxWidth(), onClick = onHide)
         Pill("App settings", colors, modifier = Modifier.fillMaxWidth(), onClick = onAppSettings)
+        if (onUninstall != null) Pill("Uninstall", colors, modifier = Modifier.fillMaxWidth(), destructive = true, onClick = onUninstall)
         Pill("Cancel", colors, modifier = Modifier.fillMaxWidth(), onClick = onDismiss)
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
