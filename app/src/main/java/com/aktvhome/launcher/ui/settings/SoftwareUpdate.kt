@@ -18,7 +18,7 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.coroutineContext
 
-private data class StableUpdate(val version: String, val build: Long?, val url: String, val size: Long)
+private data class StableUpdate(val version: String, val url: String, val size: Long)
 
 private fun versionParts(value: String): List<Long>? {
     val clean = value.trim().removePrefix("v").removePrefix("V")
@@ -43,7 +43,7 @@ private fun connection(url: String): HttpsURLConnection =
         setRequestProperty("User-Agent", "Haven-TV-Launcher")
     }
 
-private suspend fun checkStable(installed: String, installedBuild: Long): StableUpdate? = withContext(Dispatchers.IO) {
+private suspend fun checkStable(installed: String): StableUpdate? = withContext(Dispatchers.IO) {
     val conn = connection("https://api.github.com/repos/sudharsan-ak/haventv-launcher/releases/latest")
     try {
         conn.setRequestProperty("Accept", "application/vnd.github+json")
@@ -59,32 +59,26 @@ private suspend fun checkStable(installed: String, installedBuild: Long): Stable
         val asset = apks.singleOrNull() ?: error("Stable release must contain one APK")
         val url = asset.getString("browser_download_url")
         check(url.startsWith("https://github.com/sudharsan-ak/haventv-launcher/releases/download/")) { "Unexpected download URL" }
-        val build = Regex("-build([0-9]+)\\.apk$", RegexOption.IGNORE_CASE)
-            .find(asset.getString("name"))?.groupValues?.get(1)?.toLongOrNull()
-        if (build != null) {
-            if (build <= installedBuild) return@withContext null
-        } else if (!newer(tag, installed)) return@withContext null
-        StableUpdate(tag, build, url, asset.getLong("size"))
+        StableUpdate(tag, url, asset.getLong("size"))
     } finally { conn.disconnect() }
 }
 
 @Suppress("DEPRECATION")
-private fun verifyApk(context: Context, file: File, release: StableUpdate) {
+private fun verifyApk(context: Context, file: File, release: StableUpdate): Boolean {
     val pm = context.packageManager
     val installed = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
     val archive = pm.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
         ?: error("Invalid APK")
     check(archive.packageName == context.packageName) { "Wrong APK package" }
-    check(archive.longVersionCode > installed.longVersionCode) { "APK version code is not newer" }
     check(!newer(installed.versionName.orEmpty(), archive.versionName.orEmpty())) { "APK version is older" }
-    check(release.build == null || archive.longVersionCode == release.build) { "APK build does not match release" }
     check(versionParts(archive.versionName.orEmpty())?.let { !newer(release.version, archive.versionName.orEmpty()) && !newer(archive.versionName.orEmpty(), release.version) } == true) { "APK version does not match release" }
     val old = installed.signingInfo?.apkContentsSigners?.toSet()
     val next = archive.signingInfo?.apkContentsSigners?.toSet()
     check(!old.isNullOrEmpty() && old == next) { "APK signature does not match installed Haven" }
+    return archive.longVersionCode > installed.longVersionCode
 }
 
-private suspend fun downloadUpdate(context: Context, release: StableUpdate, progress: suspend (Int) -> Unit): File =
+private suspend fun downloadUpdate(context: Context, release: StableUpdate, progress: suspend (Int) -> Unit): File? =
     withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         val partial = File(dir, "haven.part")
@@ -112,7 +106,7 @@ private suspend fun downloadUpdate(context: Context, release: StableUpdate, prog
                 }
             }
             check(total == release.size) { "Incomplete download" }
-            verifyApk(context, partial, release)
+            if (!verifyApk(context, partial, release)) return@withContext null
             check(partial.renameTo(target)) { "Could not save APK" }
             target
         } finally {
@@ -147,7 +141,7 @@ internal fun SoftwareUpdateRow(colors: ThemeColors, installed: String, installed
                         message = "Allow installs from Haven, then select Install update again."
                         showInstallPermissions = true
                     } else {
-                        withContext(Dispatchers.IO) { verifyApk(context, ready, requireNotNull(available)) }
+                        withContext(Dispatchers.IO) { check(verifyApk(context, ready, requireNotNull(available))) { "APK build is not newer" } }
                         val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", ready)
                         context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -158,12 +152,23 @@ internal fun SoftwareUpdateRow(colors: ThemeColors, installed: String, installed
                     apk = downloadUpdate(context, available) { percent ->
                         withContext(Dispatchers.Main) { message = "Downloading ${available.version}: $percent%" }
                     }
-                    message = "${available.version} downloaded and verified. Ready to install."
+                    message = if (apk != null) "${available.version} downloaded and verified. Ready to install."
+                    else { release = null; "You're up to date ($installed, Build $installedBuild)." }
                 } else {
                     message = "Checking for updates..."
-                    release = checkStable(installed, installedBuild)
-                    message = release?.let { "Stable ${it.version}${it.build?.let { b -> " (Build $b)" }.orEmpty()} available (installed $installed, Build $installedBuild)." }
-                        ?: "You're up to date ($installed, Build $installedBuild)."
+                    release = checkStable(installed)
+                    val candidate = release
+                    if (candidate != null && !newer(candidate.version, installed)) {
+                        message = "Checking APK build..."
+                        apk = downloadUpdate(context, candidate) { percent ->
+                            withContext(Dispatchers.Main) { message = "Checking APK build: $percent%" }
+                        }
+                        message = if (apk != null) "New build downloaded and verified. Ready to install."
+                        else { release = null; "You're up to date ($installed, Build $installedBuild)." }
+                    } else {
+                        message = candidate?.let { "Stable ${it.version} available (installed $installed, Build $installedBuild)." }
+                            ?: "You're up to date ($installed, Build $installedBuild)."
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
