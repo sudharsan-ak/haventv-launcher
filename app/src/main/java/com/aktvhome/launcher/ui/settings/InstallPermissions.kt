@@ -3,6 +3,20 @@ package com.aktvhome.launcher.ui.settings
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,11 +69,20 @@ internal fun InstallPermissionsPage(
         }
     }
 
-    Text("Manage which apps can install APKs from unknown sources.", color = colors.inkSoft, fontSize = 12.sp)
-    Pill(
-        if (busy) "Working..." else if (entries == null) "Connect & check" else "Refresh permissions",
-        colors, modifier = first.fillMaxWidth(),
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth().background(colors.glass, shape).border(1.dp, colors.edge, shape)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Column(Modifier.weight(1f)) {
+            Text("Install permissions", color = colors.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            val list = entries
+            Text(if (list == null) "Manage APK install access" else "${list.size} apps · ${list.count { it.allowed }} allowed",
+                color = colors.inkSoft, fontSize = 11.sp)
+        }
+        Pill(if (busy) "Working..." else if (entries == null) "Connect & check" else "Refresh", colors, modifier = first) {
         if (!busy) {
             busy = true
             message = "Connecting to this TV's debugging service..."
@@ -73,22 +96,39 @@ internal fun InstallPermissionsPage(
                 finally { busy = false }
             }
         }
+        }
     }
-    Text(message, color = colors.ink, fontSize = 12.sp)
+    Text(message, color = colors.ink, fontSize = 11.sp)
     entries.orEmpty().forEach { entry ->
         key(entry.source.pkg) {
-            val modeLabel = if (entry.allowed) "Allowed" else "Not allowed"
-            val note = modeLabel + " (" + entry.mode + ")" +
-                if (entry.source.sharedUid) " • Shared UID, read only" else ""
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(entry.source.label, color = colors.ink, fontSize = 14.sp)
-                Text(note, color = colors.inkSoft, fontSize = 12.sp)
-                if (!entry.source.sharedUid) {
-                    Pill(
-                        if (entry.allowed) "Deny" else "Allow",
-                        colors, modifier = Modifier.fillMaxWidth(),
-                        destructive = entry.allowed,
-                    ) { if (!busy) pending = entry }
+            val icon = remember(entry.source.pkg) {
+                runCatching { context.packageManager.getApplicationIcon(entry.source.pkg)
+                    .toBitmap(64, 64).asImageBitmap() }.getOrNull()
+            }
+            Row(
+                Modifier.fillMaxWidth().background(colors.glass, shape).border(1.dp, colors.edge, shape)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                    if (icon != null) Image(icon, null, modifier = Modifier.size(30.dp))
+                    else Text(entry.source.label.take(1), color = colors.ink)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(entry.source.label, color = colors.ink, fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(entry.source.pkg, color = colors.inkSoft, fontSize = 10.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(if (entry.allowed) "Allowed" else "Not allowed",
+                    color = if (entry.allowed) Color(0xFF86E3AE) else Color(0xFFFF9999), fontSize = 11.sp)
+                if (entry.source.sharedUid) {
+                    Text("Read only", color = colors.inkSoft, fontSize = 10.sp)
+                } else {
+                    Pill(if (entry.allowed) "Deny" else "Allow", colors, destructive = entry.allowed) {
+                        if (!busy) pending = entry
+                    }
                 }
             }
         }

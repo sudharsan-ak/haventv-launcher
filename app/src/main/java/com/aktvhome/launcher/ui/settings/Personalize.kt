@@ -165,11 +165,11 @@ private enum class Page(val label: String, val group: SettingsGroup, val availab
     DNS("Private DNS", SettingsGroup.SYSTEM),
     TV_CONTROLS("TV controls", SettingsGroup.SYSTEM),
     CLEANUP("Cleanup", SettingsGroup.SYSTEM),
-    INSTALL_PERMISSIONS("Install permissions", SettingsGroup.SYSTEM),
     ACCESSIBILITY("Accessibility", SettingsGroup.SYSTEM),
     THIS_TV("This TV", SettingsGroup.ABOUT),
     BACKUP("Backup & reset", SettingsGroup.ABOUT),
     ABOUT("About Haven", SettingsGroup.ABOUT),
+    INSTALL_PERMISSIONS("Install permissions", SettingsGroup.ABOUT),
 }
 
 private enum class WallpaperSubtab(val label: String) { GENERAL("General"), SOURCES("Sources") }
