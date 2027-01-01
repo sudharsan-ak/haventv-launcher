@@ -18,7 +18,7 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.coroutineContext
 
-private data class StableUpdate(val version: String, val url: String, val size: Long)
+private data class StableUpdate(val version: String, val build: Long?, val url: String, val size: Long)
 
 private fun versionParts(value: String): List<Long>? {
     val clean = value.trim().removePrefix("v").removePrefix("V")
@@ -43,7 +43,7 @@ private fun connection(url: String): HttpsURLConnection =
         setRequestProperty("User-Agent", "Haven-TV-Launcher")
     }
 
-private suspend fun checkStable(installed: String): StableUpdate? = withContext(Dispatchers.IO) {
+private suspend fun checkStable(installed: String, installedBuild: Long): StableUpdate? = withContext(Dispatchers.IO) {
     val conn = connection("https://api.github.com/repos/sudharsan-ak/haventv-launcher/releases/latest")
     try {
         conn.setRequestProperty("Accept", "application/vnd.github+json")
@@ -51,7 +51,7 @@ private suspend fun checkStable(installed: String): StableUpdate? = withContext(
         val release = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
         check(!release.optBoolean("draft") && !release.optBoolean("prerelease")) { "No stable release" }
         val tag = release.getString("tag_name")
-        if (!newer(tag, installed)) return@withContext null
+        if (newer(installed, tag)) return@withContext null
         val assets = release.getJSONArray("assets")
         val apks = (0 until assets.length()).map { assets.getJSONObject(it) }.filter {
             it.optString("name").endsWith(".apk", ignoreCase = true)
@@ -59,7 +59,12 @@ private suspend fun checkStable(installed: String): StableUpdate? = withContext(
         val asset = apks.singleOrNull() ?: error("Stable release must contain one APK")
         val url = asset.getString("browser_download_url")
         check(url.startsWith("https://github.com/sudharsan-ak/haventv-launcher/releases/download/")) { "Unexpected download URL" }
-        StableUpdate(tag, url, asset.getLong("size"))
+        val build = Regex("-build([0-9]+)\\.apk$", RegexOption.IGNORE_CASE)
+            .find(asset.getString("name"))?.groupValues?.get(1)?.toLongOrNull()
+        if (build != null) {
+            if (build <= installedBuild) return@withContext null
+        } else if (!newer(tag, installed)) return@withContext null
+        StableUpdate(tag, build, url, asset.getLong("size"))
     } finally { conn.disconnect() }
 }
 
@@ -71,7 +76,8 @@ private fun verifyApk(context: Context, file: File, release: StableUpdate) {
         ?: error("Invalid APK")
     check(archive.packageName == context.packageName) { "Wrong APK package" }
     check(archive.longVersionCode > installed.longVersionCode) { "APK version code is not newer" }
-    check(newer(archive.versionName.orEmpty(), installed.versionName.orEmpty())) { "APK version is not newer" }
+    check(!newer(installed.versionName.orEmpty(), archive.versionName.orEmpty())) { "APK version is older" }
+    check(release.build == null || archive.longVersionCode == release.build) { "APK build does not match release" }
     check(versionParts(archive.versionName.orEmpty())?.let { !newer(release.version, archive.versionName.orEmpty()) && !newer(archive.versionName.orEmpty(), release.version) } == true) { "APK version does not match release" }
     val old = installed.signingInfo?.apkContentsSigners?.toSet()
     val next = archive.signingInfo?.apkContentsSigners?.toSet()
@@ -116,7 +122,7 @@ private suspend fun downloadUpdate(context: Context, release: StableUpdate, prog
     }
 
 @Composable
-internal fun SoftwareUpdateRow(colors: ThemeColors, installed: String) {
+internal fun SoftwareUpdateRow(colors: ThemeColors, installed: String, installedBuild: Long) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var release by remember { mutableStateOf<StableUpdate?>(null) }
@@ -155,9 +161,9 @@ internal fun SoftwareUpdateRow(colors: ThemeColors, installed: String) {
                     message = "${available.version} downloaded and verified. Ready to install."
                 } else {
                     message = "Checking for updates..."
-                    release = checkStable(installed)
-                    message = release?.let { "Stable ${it.version} available (installed $installed)." }
-                        ?: "You're up to date ($installed)."
+                    release = checkStable(installed, installedBuild)
+                    message = release?.let { "Stable ${it.version}${it.build?.let { b -> " (Build $b)" }.orEmpty()} available (installed $installed, Build $installedBuild)." }
+                        ?: "You're up to date ($installed, Build $installedBuild)."
                 }
             } catch (e: CancellationException) {
                 throw e

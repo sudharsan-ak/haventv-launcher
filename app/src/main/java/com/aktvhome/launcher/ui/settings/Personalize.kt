@@ -1324,8 +1324,11 @@ private fun AboutCard(colors: ThemeColors, first: Modifier) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
     SettingsStatusRow("Haven", "Your TV. Your space. Your way.", colors, first)
-    SettingsStatusRow("Version", version, colors)
-    SoftwareUpdateRow(colors, version)
+    val build = remember {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode }.getOrDefault(0L)
+    }
+    SettingsStatusRow("Version", "$version (Build $build)", colors)
+    SoftwareUpdateRow(colors, version, build)
     SettingsStatusRow("Package", context.packageName, colors)
     SettingsStatusRow("Android TV", "Designed for Android TV", colors)
 }
