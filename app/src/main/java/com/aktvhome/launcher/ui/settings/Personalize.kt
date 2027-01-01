@@ -1323,6 +1323,7 @@ private fun AboutCard(colors: ThemeColors, first: Modifier) {
     }
     SettingsStatusRow("Haven", "Your TV. Your space. Your way.", colors, first)
     SettingsStatusRow("Version", version, colors)
+    SoftwareUpdateRow(colors, version)
     SettingsStatusRow("Package", context.packageName, colors)
     SettingsStatusRow("Android TV", "Designed for Android TV", colors)
 }
