@@ -390,6 +390,16 @@ fun KingdomHome(state: HavenState, colors: ThemeColors, preview: Boolean = false
 
     AppMenuOverlays(state, colors)
 
+    LaunchedEffect(state.uninstallFocusPending) {
+        if (state.uninstallFocusPending && !unified) {
+            delay(100)
+            val index = current?.apps?.indexOfFirst { it.pkg == state.uninstallFocusPkg } ?: -1
+            if (index >= 0) grid.focus(index)
+            else if (shown.isNotEmpty()) tiles.focus(currentIndex) else focusUpper()
+            state.consumeUninstallFocus()
+        }
+    }
+
     // Closing settings returns focus to the collection you were on before opening them.
     // Not while the Last night recap holds focus; closing it brings focus to the first row.
     LaunchedEffect(state.overlay) {

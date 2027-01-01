@@ -23,6 +23,7 @@ fun AppMenuOverlays(state: HavenState, colors: ThemeColors) {
             onMoveTo = { state.menuFor = null; pickerFor = app },
             onHide = { state.menuFor = null; store.hide(app.pkg) },
             onAppSettings = { state.menuFor = null; state.openAppSettings(app) },
+            onUninstall = if (state.canUninstall(app)) ({ state.menuFor = null; state.requestUninstall(app) }) else null,
             onDismiss = { state.menuFor = null },
         )
     }

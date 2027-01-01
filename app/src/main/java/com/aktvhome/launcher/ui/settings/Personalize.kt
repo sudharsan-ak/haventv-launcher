@@ -145,7 +145,7 @@ private enum class SettingsGroup(
         "Connect Haven with the rest of your TV.",
     ),
     ABOUT(
-        "About & data", Icons.Rounded.Info, "Version and app information",
+        "About & data", Icons.Rounded.Info, "Version, app information, install permissions",
         "See app information and future data tools.",
     ),
 }
@@ -169,6 +169,7 @@ private enum class Page(val label: String, val group: SettingsGroup, val availab
     THIS_TV("This TV", SettingsGroup.ABOUT),
     BACKUP("Backup & reset", SettingsGroup.ABOUT),
     ABOUT("About Haven", SettingsGroup.ABOUT),
+    INSTALL_PERMISSIONS("Install permissions", SettingsGroup.ABOUT),
 }
 
 private enum class WallpaperSubtab(val label: String) { GENERAL("General"), SOURCES("Sources") }
@@ -625,6 +626,7 @@ fun Personalize(state: HavenState, colors: ThemeColors) {
                         }
                         Page.TV_CONTROLS -> TvControlsPage(state, colors, first)
                         Page.CLEANUP -> CleanupPage(state, colors, first)
+                        Page.INSTALL_PERMISSIONS -> InstallPermissionsPage(colors, first)
                         Page.ACCESSIBILITY -> AccessibilityPage(colors, first)
                         Page.DNS -> {
                             val dns by rememberDnsView(state)
@@ -1322,7 +1324,11 @@ private fun AboutCard(colors: ThemeColors, first: Modifier) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
     SettingsStatusRow("Haven", "Your TV. Your space. Your way.", colors, first)
-    SettingsStatusRow("Version", version, colors)
+    val build = remember {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode }.getOrDefault(0L)
+    }
+    SettingsStatusRow("Version", "$version (Build $build)", colors)
+    SoftwareUpdateRow(colors, version, build)
     SettingsStatusRow("Package", context.packageName, colors)
     SettingsStatusRow("Android TV", "Designed for Android TV", colors)
 }

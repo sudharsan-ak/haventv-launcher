@@ -79,6 +79,7 @@ class AdbTlsRequired : AdbException("This TV only takes Wireless debugging, whic
  */
 object AdbKey {
 
+    @Synchronized
     fun loadOrCreate(dir: File): KeyPair {
         val priv = File(dir, "adbkey")
         val pub = File(dir, "adbkey.pub")
@@ -209,14 +210,34 @@ class AdbConnection private constructor(private val socket: Socket) {
             allowTimeoutMs: Int = 60_000,
             onAllowPrompt: () -> Unit = {},
         ): AdbConnection {
-            val socket = Socket()
-            socket.connect(InetSocketAddress(host, port), 3_000)
-            socket.soTimeout = 10_000
-            val c = AdbConnection(socket)
+            return connectSocket(Socket(), host, port, keys, name, allowTimeoutMs, onAllowPrompt)
+        }
+
+        /** Local-only variant whose caller owns the socket, including during authorization. */
+        internal fun connectLocal(
+            socket: Socket,
+            keys: KeyPair,
+            name: String,
+            onAllowPrompt: () -> Unit,
+        ): AdbConnection = connectSocket(socket, "127.0.0.1", 5555, keys, name, 60_000, onAllowPrompt)
+
+        private fun connectSocket(
+            socket: Socket,
+            host: String,
+            port: Int,
+            keys: KeyPair,
+            name: String,
+            allowTimeoutMs: Int,
+            onAllowPrompt: () -> Unit,
+        ): AdbConnection {
             try {
+                socket.connect(InetSocketAddress(host, port), 3_000)
+                socket.soTimeout = 10_000
+                val c = AdbConnection(socket)
                 c.handshake(keys, name, allowTimeoutMs, onAllowPrompt)
+                return c
             } catch (e: Exception) {
-                c.close()
+                runCatching { socket.close() }
                 throw when (e) {
                     is java.net.SocketTimeoutException -> AdbException("The TV didn't answer in time.")
                     // adbd hangs up when you choose Deny, or don't answer.
@@ -224,7 +245,6 @@ class AdbConnection private constructor(private val socket: Socket) {
                     else -> e
                 }
             }
-            return c
         }
     }
 

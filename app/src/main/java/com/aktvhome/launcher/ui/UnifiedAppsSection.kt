@@ -44,6 +44,16 @@ fun UnifiedAppsSection(
     val recent = remember(state.apps, state.layoutStore.layout, state.arrivals) { state.recentlyUsedApps(5) }
     val scroll = rememberScrollState()
     val firstApp = remember { FocusRequester() }
+    val restoreFocus = remember { FocusRequester() }
+    LaunchedEffect(state.uninstallFocusPending) {
+        if (state.uninstallFocusPending) {
+            kotlinx.coroutines.delay(100)
+            if (state.uninstallFocusPkg != null && apps.any { it.pkg == state.uninstallFocusPkg }) {
+                runCatching { restoreFocus.requestFocus() }.onFailure { runCatching { entry.requestFocus() } }
+            } else runCatching { entry.requestFocus() }
+            state.consumeUninstallFocus()
+        }
+    }
     var sortExpanded by remember { mutableStateOf(false) }
     val selectSort: (AppsSort) -> Unit = { sort ->
         state.settingsStore.update { it.copy(appsSort = sort) }
@@ -94,7 +104,7 @@ fun UnifiedAppsSection(
                 if (apps.isEmpty()) Text("No visible apps", color = colors.inkSoft, fontSize = 13.sp)
                 LibraryGrid(apps, if (sidebar) 4 else if (smart) 6 else settings.cardSize.columns,
                     state, colors, if (smart && recent.isNotEmpty()) null else firstApp,
-                    if (sidebar) entry else null)
+                    if (sidebar) entry else null, restoreFocus)
                 if (state.inputs.isNotEmpty() && state.layoutStore.layout.collections.any { it.isInputs && !it.hidden }) {
                     Text("Inputs", color = colors.inkSoft, fontSize = 13.sp)
                     state.inputs.chunked(4).forEach { line ->
@@ -117,7 +127,7 @@ fun UnifiedAppsSection(
 @Composable
 private fun LibraryGrid(
     apps: List<AppEntry>, columns: Int, state: HavenState, colors: ThemeColors,
-    first: FocusRequester?, sidebar: FocusRequester? = null,
+    first: FocusRequester?, sidebar: FocusRequester? = null, restoreFocus: FocusRequester? = null,
 ) {
     val scope = rememberCoroutineScope()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -131,6 +141,7 @@ private fun LibraryGrid(
                             val bring = remember { BringIntoViewRequester() }
                             AppCard(app, colors, width, moving = false,
                                 modifier = Modifier.bringIntoViewRequester(bring)
+                                    .then(if (restoreFocus != null && state.uninstallFocusPending && app.pkg == state.uninstallFocusPkg) Modifier.focusRequester(restoreFocus) else Modifier)
                                     .then(if (row == 0 && col == 0 && first != null) Modifier.focusRequester(first) else Modifier)
                                     .then(if (col == 0 && sidebar != null) Modifier.focusProperties { left = sidebar } else Modifier),
                                 onFocused = { state.focusedApp = app; scope.launch { bring.bringIntoView() } },
