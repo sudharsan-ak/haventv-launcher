@@ -80,3 +80,25 @@ dependencies {
 tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
     dependsOn(":haven-core:test")
 }
+
+ // Generate the release metadata alongside the signed APK.
+val releaseVersionName = requireNotNull(android.defaultConfig.versionName)
+val releaseVersionCode = requireNotNull(android.defaultConfig.versionCode)
+val updateMetadata = layout.buildDirectory.file("outputs/apk/release/update.json")
+val generateUpdateMetadata = tasks.register("generateUpdateMetadata") {
+    inputs.property("versionName", releaseVersionName)
+    inputs.property("versionCode", releaseVersionCode)
+    outputs.file(updateMetadata)
+    doLast {
+        val file = updateMetadata.get().asFile
+        file.parentFile.mkdirs()
+        file.writeText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(mapOf(
+            "versionName" to releaseVersionName,
+            "versionCode" to releaseVersionCode,
+            "apk" to "haven-$releaseVersionName.apk"
+        ))) + "\n")
+    }
+}
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    finalizedBy(generateUpdateMetadata)
+}

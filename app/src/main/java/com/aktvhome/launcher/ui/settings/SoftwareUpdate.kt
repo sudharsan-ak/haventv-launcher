@@ -18,7 +18,7 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.coroutineContext
 
-private data class StableUpdate(val version: String, val url: String, val size: Long)
+private data class StableUpdate(val version: String, val url: String, val size: Long, val build: Long?)
 
 private fun versionParts(value: String): List<Long>? {
     val clean = value.trim().removePrefix("v").removePrefix("V")
@@ -43,7 +43,7 @@ private fun connection(url: String): HttpsURLConnection =
         setRequestProperty("User-Agent", "Haven-TV-Launcher")
     }
 
-private suspend fun checkStable(installed: String): StableUpdate? = withContext(Dispatchers.IO) {
+private suspend fun checkStable(installed: String, installedBuild: Long): StableUpdate? = withContext(Dispatchers.IO) {
     val conn = connection("https://api.github.com/repos/sudharsan-ak/haventv-launcher/releases/latest")
     try {
         conn.setRequestProperty("Accept", "application/vnd.github+json")
@@ -59,7 +59,36 @@ private suspend fun checkStable(installed: String): StableUpdate? = withContext(
         val asset = apks.singleOrNull() ?: error("Stable release must contain one APK")
         val url = asset.getString("browser_download_url")
         check(url.startsWith("https://github.com/sudharsan-ak/haventv-launcher/releases/download/")) { "Unexpected download URL" }
-        StableUpdate(tag, url, asset.getLong("size"))
+        val metadata = (0 until assets.length()).map { assets.getJSONObject(it) }
+            .filter { it.optString("name") == "update.json" }
+        check(metadata.size <= 1) { "Duplicate update metadata" }
+        val build = metadata.singleOrNull()?.let { info ->
+            val metadataUrl = info.getString("browser_download_url")
+            check(metadataUrl.startsWith("https://github.com/sudharsan-ak/haventv-launcher/releases/download/")) { "Unexpected metadata URL" }
+            check(info.getLong("size") in 1..16384) { "Unexpected metadata size" }
+            val request = connection(metadataUrl)
+            try {
+                check(request.responseCode == 200) { "Update metadata HTTP ${request.responseCode}" }
+                val bytes = request.inputStream.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(4096)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        check(output.size() + count <= 16384) { "Update metadata too large" }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                }
+                val json = JSONObject(String(bytes, Charsets.UTF_8))
+                val version = json.getString("versionName")
+                check(!newer(tag, version) && !newer(version, tag)) { "Metadata version does not match release" }
+                check(json.getString("apk") == asset.getString("name")) { "Metadata APK does not match release" }
+                json.getLong("versionCode").also { check(it > 0) { "Invalid build number" } }
+            } finally { request.disconnect() }
+        }
+        if (build != null && build <= installedBuild) return@withContext null
+        StableUpdate(tag, url, asset.getLong("size"), build)
     } finally { conn.disconnect() }
 }
 
@@ -72,6 +101,7 @@ private fun verifyApk(context: Context, file: File, release: StableUpdate): Bool
     check(archive.packageName == context.packageName) { "Wrong APK package" }
     check(!newer(installed.versionName.orEmpty(), archive.versionName.orEmpty())) { "APK version is older" }
     check(versionParts(archive.versionName.orEmpty())?.let { !newer(release.version, archive.versionName.orEmpty()) && !newer(archive.versionName.orEmpty(), release.version) } == true) { "APK version does not match release" }
+    check(release.build == null || archive.longVersionCode == release.build) { "APK build does not match release metadata" }
     val old = installed.signingInfo?.apkContentsSigners?.toSet()
     val next = archive.signingInfo?.apkContentsSigners?.toSet()
     check(!old.isNullOrEmpty() && old == next) { "APK signature does not match installed Haven" }
@@ -156,9 +186,9 @@ internal fun SoftwareUpdateRow(colors: ThemeColors, installed: String, installed
                     else { release = null; "You're up to date ($installed, Build $installedBuild)." }
                 } else {
                     message = "Checking for updates..."
-                    release = checkStable(installed)
+                    release = checkStable(installed, installedBuild)
                     val candidate = release
-                    if (candidate != null && !newer(candidate.version, installed)) {
+                    if (candidate != null && candidate.build == null && !newer(candidate.version, installed)) {
                         message = "Checking APK build..."
                         apk = downloadUpdate(context, candidate) { percent ->
                             withContext(Dispatchers.Main) { message = "Checking APK build: $percent%" }
@@ -166,7 +196,7 @@ internal fun SoftwareUpdateRow(colors: ThemeColors, installed: String, installed
                         message = if (apk != null) "New build downloaded and verified. Ready to install."
                         else { release = null; "You're up to date ($installed, Build $installedBuild)." }
                     } else {
-                        message = candidate?.let { "Stable ${it.version} available (installed $installed, Build $installedBuild)." }
+                        message = candidate?.let { "Stable ${it.version}${it.build?.let { b -> " (Build $b)" }.orEmpty()} available (installed $installed, Build $installedBuild)." }
                             ?: "You're up to date ($installed, Build $installedBuild)."
                     }
                 }
